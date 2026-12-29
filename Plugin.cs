@@ -26,6 +26,7 @@ namespace QuickMeds
         private const string SectionDebug = "5. Debug";
 
         public static ManualLogSource LogSource;
+        private static Plugin _instance;
 
         private static bool _movementPatchApplied;
         private static bool _healSessionPatchApplied;
@@ -150,6 +151,7 @@ namespace QuickMeds
 
         public override void Load()
         {
+            _instance = this;
             LogSource = Log;
             Il2CppInjection.RegisterAll(typeof(Plugin).Assembly, Log);
 
@@ -349,7 +351,7 @@ namespace QuickMeds
                 if (factory?.ItemTemplates == null || factory.ItemTemplates.Count == 0)
                     return;
 
-                BindMedicineTemplateSettings();
+                _instance?.BindMedicineTemplateSettings();
             }
             catch (Exception ex)
             {
