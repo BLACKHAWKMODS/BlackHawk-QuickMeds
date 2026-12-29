@@ -1,15 +1,15 @@
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 
 namespace QuickMeds.Patches
 {
     /// <summary>
-    /// Teardown is owner-aware. Each hook captures the operation's controller BEFORE EFT runs its
-    /// cleanup, then compares that captured controller to the exact local controller QuickMeds owns.
-    /// A Fika observed player's operation therefore cannot clear local state.
+    /// Owner-aware teardown for SPT 5 IL2CPP.
+    /// Reset is not patched because its native body is shared with unrelated reset methods.
+    /// Remove is AOT-inlined into the generated RemoveWithDelay state machine.
     /// </summary>
     internal class HealingFinishedPatch : ModulePatch
     {
@@ -19,7 +19,9 @@ namespace QuickMeds.Patches
                 nameof(Player.MedsController.MedsInHandsOperation.Finish));
 
         [PatchPrefix]
-        private static void Prefix(Player.MedsController.MedsInHandsOperation __instance, out Player.MedsController __state)
+        private static void Prefix(
+            Player.MedsController.MedsInHandsOperation __instance,
+            out Player.MedsController __state)
         {
             __state = HealSpeed.GetOperationController(__instance);
         }
@@ -32,44 +34,23 @@ namespace QuickMeds.Patches
         }
     }
 
-    internal class HealingResetPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod() =>
-            AccessTools.DeclaredMethod(
-                typeof(Player.MedsController.MedsInHandsOperation),
-                nameof(Player.MedsController.MedsInHandsOperation.Reset));
-
-        [PatchPrefix]
-        private static void Prefix(Player.MedsController.MedsInHandsOperation __instance, out Player.MedsController __state)
-        {
-            __state = HealSpeed.GetOperationController(__instance);
-        }
-
-        [PatchPostfix]
-        private static void Postfix(Player.MedsController __state)
-        {
-            try { HealSpeed.ClearIfOwner(__state, "reset"); }
-            catch (Exception ex) { Plugin.LogSource?.LogError($"QuickMeds: reset teardown failed.\n{ex}"); }
-        }
-    }
-
     internal class HealingRemovedPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod() =>
             AccessTools.DeclaredMethod(
-                typeof(Player.MedsController.MedsInHandsOperation),
-                nameof(Player.MedsController.MedsInHandsOperation.Remove));
-
-        [PatchPrefix]
-        private static void Prefix(Player.MedsController.MedsInHandsOperation __instance, out Player.MedsController __state)
-        {
-            __state = HealSpeed.GetOperationController(__instance);
-        }
+                typeof(Player.MedsController._RemoveWithDelay_d__27),
+                "MoveNext");
 
         [PatchPostfix]
-        private static void Postfix(Player.MedsController __state)
+        private static void Postfix(Player.MedsController._RemoveWithDelay_d__27 __instance)
         {
-            try { HealSpeed.ClearIfOwner(__state, "remove"); }
+            try
+            {
+                if (__instance == null || __instance.__1__state != -2)
+                    return;
+
+                HealSpeed.ClearIfOwner(__instance.__4__this, "remove");
+            }
             catch (Exception ex) { Plugin.LogSource?.LogError($"QuickMeds: remove teardown failed.\n{ex}"); }
         }
     }

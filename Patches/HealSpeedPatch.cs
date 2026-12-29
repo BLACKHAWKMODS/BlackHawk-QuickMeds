@@ -2,7 +2,7 @@ using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -28,9 +28,6 @@ namespace QuickMeds.Patches
         private const float Epsilon = 0.001f;
         private const float MinMultiplier = 0.25f;
         private const float MaxMultiplier = 2.5f;
-
-        private static readonly FieldInfo OperationControllerField =
-            AccessTools.Field(typeof(Player.MedsController.MedsInHandsOperation), "_controller");
 
         private static Player _ownerPlayer;
         private static Player.MedsController _controller;
@@ -594,9 +591,8 @@ namespace QuickMeds.Patches
         public static Player.MedsController GetOperationController(
             Player.MedsController.MedsInHandsOperation operation)
         {
-            return operation == null
-                ? null
-                : OperationControllerField?.GetValue(operation) as Player.MedsController;
+            // SPT 5 interop exposes this native field as a generated property.
+            return operation == null ? null : operation._controller;
         }
 
         public static void ClearIfOwner(Player.MedsController controller, string reason)
@@ -684,9 +680,6 @@ namespace QuickMeds.Patches
     /// </summary>
     internal class HealSpeedPatch : ModulePatch
     {
-        private static readonly FieldInfo PlayerField =
-            AccessTools.Field(typeof(Player.ItemHandsController), "_player");
-
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.DeclaredMethod(
@@ -700,7 +693,7 @@ namespace QuickMeds.Patches
             try
             {
                 var controller = HealSpeed.GetOperationController(__instance);
-                var player = controller == null ? null : PlayerField?.GetValue(controller) as Player;
+                var player = controller == null ? null : controller._player;
                 HealSpeed.Begin(player, controller);
             }
             catch (Exception ex)
@@ -736,7 +729,7 @@ namespace QuickMeds.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect));
+            return AccessTools.DeclaredMethod(typeof(ActiveHealthController), nameof(ActiveHealthController.DoMedEffect));
         }
 
         [PatchPostfix]
@@ -765,7 +758,7 @@ namespace QuickMeds.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(FirearmsAnimator), nameof(FirearmsAnimator.SetUseTimeMultiplier));
+            return AccessTools.DeclaredMethod(typeof(FirearmsAnimator), nameof(FirearmsAnimator.SetUseTimeMultiplier));
         }
 
         [PatchPrefix]

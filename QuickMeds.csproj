@@ -1,57 +1,46 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>QuickMeds</RootNamespace>
     <AssemblyName>QuickMeds</AssemblyName>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyVersion>1.2.0</AssemblyVersion>
-    <FileVersion>1.2.0</FileVersion>
-    <Version>1.2.0</Version>
+    <AssemblyVersion>2.0.0</AssemblyVersion>
+    <FileVersion>2.0.0</FileVersion>
+    <Version>2.0.0</Version>
     <Deterministic>true</Deterministic>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <Title>BlackHawk-QuickMeds</Title>
     <Product>BlackHawk-QuickMeds</Product>
-    <Description>Movement-friendly healing with local-player-safe adaptive timing and auto-cancel.</Description>
+    <Description>Movement-friendly healing with adaptive timing and auto-cancel for SPT 5.</Description>
     <Copyright>Copyright (c) BLACK HAWK. MIT licensed.</Copyright>
   </PropertyGroup>
-
   <PropertyGroup>
-    <ManagedPath>$(SptPath)\EscapeFromTarkov_Data\Managed</ManagedPath>
+    <SPTPath Condition="'$(SPTPath)' == ''">$(SPT_PATH)</SPTPath>
+    <SPTBepInExPath>$(SPTPath)\BepInEx</SPTBepInExPath>
+    <SPTInteropPath>$(SPTBepInExPath)\interop</SPTInteropPath>
   </PropertyGroup>
-
   <ItemGroup>
-    <!-- Keep the MIT notice inside the binary so the runtime ZIP can stay DLL-only. -->
     <EmbeddedResource Include="LICENSE" LogicalName="QuickMeds.LICENSE.txt" />
   </ItemGroup>
-
-  <Target Name="RequireSptPath" BeforeTargets="ResolveReferences">
-    <Error Condition="'$(SptPath)' == ''" Text="SptPath is required. Use build.ps1 or dotnet build -p:SptPath=&quot;C:\Path\To\SPT&quot;." />
-    <Error Condition="!Exists('$(SptPath)\EscapeFromTarkov.exe')" Text="SptPath does not point to an SPT root containing EscapeFromTarkov.exe." />
-    <Error Condition="!Exists('$(ManagedPath)\Assembly-CSharp.dll')" Text="Assembly-CSharp.dll was not found under $(ManagedPath)." />
+  <Target Name="ValidateSPTPath" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(SPTPath)' == ''" Text="SPTPath is required. Use build.ps1 -SptPath &quot;C:\Path\To\SPT5&quot;." />
+    <Error Condition="!Exists('$(SPTPath)\EscapeFromTarkov.exe')" Text="SPTPath must be the SPT 5.0.1 root containing EscapeFromTarkov.exe." />
+    <Error Condition="!Exists('$(SPTInteropPath)\Assembly-CSharp.dll')" Text="BepInEx interop assemblies are missing. Launch SPT 5.0.1 once and wait for BepInEx to generate BepInEx\interop." />
+    <Error Condition="!Exists('$(SPTBepInExPath)\core\BepInEx.Unity.IL2CPP.dll')" Text="BepInEx 6 IL2CPP runtime was not found." />
+    <Error Condition="!Exists('$(SPTBepInExPath)\plugins\sptushonka\SPTushonka.Reflection.dll')" Text="SPTushonka.Reflection.dll was not found. This project targets SPT 5, not SPT 4.1." />
   </Target>
-
   <ItemGroup>
-    <Reference Include="BepInEx"><HintPath>$(SptPath)\BepInEx\core\BepInEx.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="0Harmony"><HintPath>$(SptPath)\BepInEx\core\0Harmony.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="spt-common"><HintPath>$(SptPath)\BepInEx\plugins\spt\spt-common.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="spt-reflection"><HintPath>$(SptPath)\BepInEx\plugins\spt\spt-reflection.dll</HintPath><Private>False</Private></Reference>
-
-    <Reference Include="AnimationSystem.Types"><HintPath>$(ManagedPath)\AnimationSystem.Types.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="ItemComponent.Types"><HintPath>$(ManagedPath)\ItemComponent.Types.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedPath)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Comfort"><HintPath>$(ManagedPath)\Comfort.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Comfort.Unity"><HintPath>$(ManagedPath)\Comfort.Unity.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="CommonExtensions"><HintPath>$(ManagedPath)\CommonExtensions.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedPath)\Newtonsoft.Json.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Sirenix.Serialization"><HintPath>$(ManagedPath)\Sirenix.Serialization.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Sirenix.OdinInspector.Attributes"><HintPath>$(ManagedPath)\Sirenix.OdinInspector.Attributes.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Unity.TextMeshPro"><HintPath>$(ManagedPath)\Unity.TextMeshPro.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(ManagedPath)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedPath)\UnityEngine.IMGUIModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(ManagedPath)\UnityEngine.InputLegacyModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedPath)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.UIModule"><HintPath>$(ManagedPath)\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="$(SPTBepInExPath)\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\BepInEx.Unity.Common.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\SemanticVersioning.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(SPTBepInExPath)\plugins\sptushonka\SPTushonka.Reflection.dll" Private="false" />
+    <Reference Include="$(SPTInteropPath)\*.dll" Private="false" />
   </ItemGroup>
 </Project>

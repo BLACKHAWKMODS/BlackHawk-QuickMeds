@@ -1,4 +1,5 @@
 using BepInEx;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using Comfort.Common;
@@ -6,17 +7,17 @@ using EFT;
 using EFT.InventoryLogic;
 using QuickMeds.Patches;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Il2CppInterop.Runtime.Injection;
 
 namespace QuickMeds
 {
-    [BepInPlugin("com.blackhawk.quickmeds", "BlackHawk-QuickMeds", "1.2.0")]
+    [BepInPlugin("com.blackhawk.quickmeds", "BlackHawk-QuickMeds", "2.0.0")]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("HealingAutoCancel", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.lacyway.ch", BepInDependency.DependencyFlags.SoftDependency)]
-    public class Plugin : BaseUnityPlugin
+    public class Plugin : BasePlugin
     {
         private const string SectionMovement = "1. Movement";
         private const string SectionHealing = "2. Healing";
@@ -147,13 +148,14 @@ namespace QuickMeds
                 _adaptiveHealSpeed.Value = false;
         }
 
-        private void Awake()
+        public override void Load()
         {
-            LogSource = Logger;
+            LogSource = Log;
+            Il2CppInjection.RegisterAll(typeof(Plugin).Assembly, Log);
 
             if (ModEnvironment.IsHeadlessClient)
             {
-                Logger.LogInfo("QuickMeds: Fika headless client detected, plugin disabled.");
+                LogSource.LogInfo("QuickMeds: Fika headless client detected, plugin disabled.");
                 return;
             }
 
@@ -163,7 +165,7 @@ namespace QuickMeds
             }
             catch (Exception ex)
             {
-                Logger.LogError(
+                LogSource.LogError(
                     "QuickMeds: settings could not be created. Safe defaults will be used where possible; " +
                     $"the F12 menu may be incomplete.\n{ex}");
             }
@@ -174,29 +176,29 @@ namespace QuickMeds
             }
             catch (Exception ex)
             {
-                Logger.LogError($"QuickMeds: startup failed, plugin is inactive.\n{ex}");
+                LogSource.LogError($"QuickMeds: startup failed, plugin is inactive.\n{ex}");
                 return;
             }
 
             // ItemFactory is created later than BepInEx plugins. Bind exact medicine-template
             // switches as soon as EFT has loaded the real template database.
-            StartCoroutine(BindMedicineSettingsWhenReady());
+            AddComponent<QuickMedsRunner>();
 
             if (ModEnvironment.IsAutoCancelModInstalled)
             {
-                Logger.LogInfo(
+                LogSource.LogInfo(
                     $"QuickMeds: COMPAT HealingAutoCancel detected guid={ModEnvironment.AutoCancelGuid} " +
                     $"version={ModEnvironment.AutoCancelVersion}; internal auto-cancel disabled.");
             }
 
             if (ModEnvironment.IsContinuousHealingInstalled)
             {
-                Logger.LogInfo(
+                LogSource.LogInfo(
                     $"QuickMeds: COMPAT ContinuousHealing detected guid={ModEnvironment.ContinuousHealingGuid} " +
                     $"version={ModEnvironment.ContinuousHealingVersion}; chained MedEffect compatibility enabled.");
             }
 
-            Logger.LogInfo(
+            LogSource.LogInfo(
                 $"QuickMeds: startup complete. movement={_movementPatchApplied} " +
                 $"session={_healSessionPatchApplied} capture={_effectCapturePatchApplied} started={_effectStartedPatchApplied} " +
                 $"retarget={_movementRetargetPatchApplied} teardown={_teardownPatchesApplied} " +
@@ -321,28 +323,37 @@ namespace QuickMeds
                     item => item != null && ClassifyMedicineTemplate(item.Template) == MedicineGroup.Injectors);
         }
 
-        private IEnumerator BindMedicineSettingsWhenReady()
-        {
-            // ItemFactory is not available when BepInEx loads QuickMeds. Wait on the main thread
-            // without touching player/raid state. This also makes the list include client-side
-            // custom medicine templates loaded into the real ItemFactory.
-            while (!Singleton<ItemFactory>.Instantiated)
-                yield return new WaitForSecondsRealtime(0.5f);
+        private static float _nextMedicineBindTry;
 
-            // Instantiated can become true before templates are fully populated.
-            while (Singleton<ItemFactory>.Instance?.ItemTemplates == null ||
-                   Singleton<ItemFactory>.Instance.ItemTemplates.Count == 0)
-            {
-                yield return new WaitForSecondsRealtime(0.25f);
-            }
+        /// <summary>
+        /// BasePlugin is not a MonoBehaviour on SPT 5. The injected runner calls this throttled
+        /// readiness check until EFT's ItemFactory has populated its real medicine templates.
+        /// </summary>
+        public static void TryBindMedicineSettingsWhenReady()
+        {
+            if (_medicineCatalogBound)
+                return;
+
+            float now = Time.unscaledTime;
+            if (now < _nextMedicineBindTry)
+                return;
+
+            _nextMedicineBindTry = now + 0.5f;
 
             try
             {
+                if (!Singleton<ItemFactory>.Instantiated)
+                    return;
+
+                var factory = Singleton<ItemFactory>.Instance;
+                if (factory?.ItemTemplates == null || factory.ItemTemplates.Count == 0)
+                    return;
+
                 BindMedicineTemplateSettings();
             }
             catch (Exception ex)
             {
-                Logger.LogError(
+                LogSource?.LogError(
                     "QuickMeds: could not build per-medicine F12 settings. Runtime type fallbacks remain active.\n" + ex);
             }
         }
@@ -454,7 +465,7 @@ namespace QuickMeds
 
             _medicineCatalogBound = true;
 
-            Logger.LogInfo(
+            LogSource.LogInfo(
                 $"QuickMeds: medicine F12 list ready. individualTemplates={MedicineEnabledSettings.Count}, " +
                 $"pillsGrouped={pillTemplateCount}, injectorsGrouped={injectorTemplateCount}. " +
                 "Reopen F12 if it was already open while the list was created.");
@@ -613,7 +624,7 @@ namespace QuickMeds
             // settings live, so enabling a movement option in F12 no longer requires a restart.
             if (ModEnvironment.IsMmgaInstalled)
             {
-                Logger.LogInfo(
+                LogSource.LogInfo(
                     $"QuickMeds: Make Meds Great Again detected ({ModEnvironment.MmgaGuid}). " +
                     "Leaving movement features to it; healing features remain independent.");
             }
@@ -623,9 +634,8 @@ namespace QuickMeds
             }
 
             bool finishPatch = TryEnable("healing finished", new HealingFinishedPatch());
-            bool resetPatch = TryEnable("healing reset", new HealingResetPatch());
-            bool removePatch = TryEnable("healing removed", new HealingRemovedPatch());
-            _teardownPatchesApplied = finishPatch && resetPatch && removePatch;
+            bool removePatch = TryEnable("healing removed state machine", new HealingRemovedPatch());
+            _teardownPatchesApplied = finishPatch && removePatch;
 
             _healSessionPatchApplied = TryEnable("heal session tracking", new HealSpeedPatch());
             _effectCapturePatchApplied = TryEnable("heal effect capture", new DoMedEffectPatch());
@@ -638,7 +648,7 @@ namespace QuickMeds
             if (!AdaptiveHealSpeedAvailable)
             {
                 DisableAdaptiveHealSpeed();
-                Logger.LogError(
+                LogSource.LogError(
                     "QuickMeds: adaptive heal speed safety lock engaged because a critical hook failed. " +
                     "The F12 adaptive toggle has been forced OFF; healing speed will remain vanilla 1.0x. " +
                     "Movement and auto-cancel can continue where available.");
@@ -649,17 +659,17 @@ namespace QuickMeds
             }
         }
 
-        private bool TryEnable(string description, SPT.Reflection.Patching.ModulePatch patch)
+        private bool TryEnable(string description, SPTushonka.Reflection.Patching.ModulePatch patch)
         {
             try
             {
                 patch.Enable();
-                Logger.LogInfo($"QuickMeds: {description} enabled.");
+                LogSource.LogInfo($"QuickMeds: {description} enabled.");
                 return true;
             }
             catch (Exception ex)
             {
-                Logger.LogError(
+                LogSource.LogError(
                     $"QuickMeds: could not enable {description}; only that dependent feature is disabled.\n{ex}");
                 return false;
             }

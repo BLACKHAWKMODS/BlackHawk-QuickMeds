@@ -1,100 +1,47 @@
-# BlackHawk QuickMeds — SPT 4.1.6 v1.2.0
+# BlackHawk QuickMeds — SPT 5.0.1 v2.0.0
 
-Source for the v1.2.0 release for SPT 4.1.6. `build.ps1` compiles against the DLLs from your own SPT installation and does not install or modify SPT.
+This is the SPT 5.0.1 client-side port of BlackHawk QuickMeds. The `spt-5.0.1` branch is kept separate from the SPT 4.1.6 release.
 
-## Main features
-
-- Sprint while using normal medicine, with separate walk/sprint controls for splints and surgery.
+## Features
+- Sprint while using normal medicine, with independent movement controls for splints and surgery.
 - Heal auto-cancel for heal/repair items.
-- Movement-dependent medicine timing + animation, 0.25x–2.50x.
-- Dynamic timing/animation retarget while medicine is already being used.
-- Pill and injector support with grouped category switches.
-- Food/drink are never modified.
-- ContinuousHealing and HealingAutoCancel compatibility retained.
+- Adaptive medicine timing and animation for standing, walking and sprinting.
+- Live retargeting when movement changes during an application.
+- Grouped pill and injector switches, plus per-template switches for other medicine.
+- Food/drink remain vanilla.
+- Local-player ownership checks and compatibility detection for Fika, Make Meds Great Again, HealingAutoCancel and ContinuousHealing.
 
-## F12 layout
+## Requirements
+- SPT 5.0.1 (EFT client 1.3.5.1.48982).
+- Launch SPT once after installation/update so BepInEx generates `BepInEx\interop\Assembly-CSharp.dll`.
+- .NET 10 SDK to compile.
+- BepInEx 6 / IL2CPP and the SPT 5 client libraries from the same install.
 
-### 1. Movement
-
-- Sprint while using meds
-- Walk while using splints or surgery kits
-- Sprint while using splints or surgery kits
-
-When surgery/splint walking is OFF, the sprint option is forced OFF and its custom F12 control is greyed out/unusable.
-
-### 2. Healing
-
-- Heal auto cancel
-
-### 3. Healing speed
-
-- Adaptive healing speed
-- Speed - standing still
-- Speed - walking
-- Speed - sprinting
-
-### 4. Per-medicine QuickMeds
-
-- **All pills** — pill/tablet/capsule medicine. Default OFF.
-- **All injectors** — stimulators/injectors, including Morphine. Default OFF.
-- Medkits and other heal items remain individually selectable — for example AFAK, IFAK, Grizzly, Salewa, CAR, bandages, splints and surgery kits. Balms/ointments and ambiguous/custom medicine also remain individual rather than being guessed into pills/injectors.
-
-QuickMeds does not assume `Drugs == pills`: Morphine is a vanilla `Drugs` template but is an injector, while Golden Star/Vaseline-style drugs are balms. Unknown custom drug templates stay individual instead of being guessed.
-
-The runtime catalog ignores EFT category/base nodes and prefers localized item names for the remaining individual entries.
-
-### 5. Debug
-
-- Debug logging — detailed diagnostics for bug reports. Default OFF.
-
-Debug is bound after the medicine section so it remains the final QuickMeds category in F12.
-
-## Runtime package
-
-After a successful build, the install ZIP contains only:
-
-```text
-BepInEx/
-└─ plugins/
-   └─ QuickMeds/
-      └─ QuickMeds.dll
-```
-
-`README.md`, `TESTING.md`, and build diagnostics stay outside the runtime ZIP. The MIT notice is embedded in the DLL and the readable `LICENSE` remains in this source package.
-
-## Timing design
-
-QuickMeds does not patch EFT's generic health-effect factory. The initial MedEffect `Added` / start-delay stays vanilla. When the exact owned MedEffect reaches `Started`, QuickMeds adjusts the running work duration through EFT's `AddWorkTime(..., reset: true)` path and sets the medicine animator to the same multiplier. Movement/F12 changes during `Started` preserve progress and retarget both together.
-
-## Compatibility
-
-- Make Meds Great Again: QuickMeds leaves movement overrides to MMGA when detected.
-- HealingAutoCancel: QuickMeds disables only its internal auto-cancel watcher when the external mod is detected.
-- ContinuousHealing 1.6.3: every chained MedEffect is treated as a fresh vanilla-timed effect before QuickMeds applies the current movement target.
-- Fika: local ownership and network-aware timing guards are retained; live co-op verification is still recommended.
+Client plugin only; no server mod or profile migration.
 
 ## Build
-
-Run:
-
 ```powershell
-.\build.ps1 -SptPath "C:\EFT .0.16.9.5.40743 - SPT 4.1"
+.\build.ps1 -SptPath "C:\SPT 5"
 ```
 
-Successful output is kept under `dist`:
+The script compiles against the selected install's own interop DLLs. It does not write into the SPT folder. Output:
+- `dist\QuickMeds.dll`
+- `dist\BlackHawk-QuickMeds-SPT-5.0.1-v2.0.0.zip`
+- `dist\BUILD-INFO.txt`
 
-```text
-dist\QuickMeds.dll
-dist\BlackHawk-QuickMeds-SPT-4.1.6-v1.2.0.zip
-dist\BUILD-INFO.txt
-```
+The runtime ZIP contains only `BepInEx/plugins/QuickMeds/QuickMeds.dll`. Do not install a build if compilation reports errors. This source branch has not yet been compiled against your local SPT interop files.
 
-Only the install ZIP contents belong in SPT. `BUILD-INFO.txt` is for bug reports.
+## Settings
+F12 sections: Movement, Healing, Healing speed, Per-medicine QuickMeds, Debug. Pills and injectors default OFF; other individually listed medicines default ON, matching v1.2.0.
 
-Do not install a build if the compiler reports any error.
+## Timing behavior
+QuickMeds leaves the initial MedEffect Added/start-delay phase vanilla. When the exact locally-owned MedEffect reaches Started, it adjusts running work time through EFT's `AddWorkTime(..., reset: true)` path and applies the same multiplier to the medicine animator. Movement changes during Started preserve treatment progress and retarget timing/animation together.
 
-MIT licensed; see `LICENSE`.
+## SPT 5 implementation notes
+- BepInEx 6 `BasePlugin.Load` and .NET 10.
+- Injected runner registered with `Il2CppInjection.RegisterAll` handles delayed medicine-catalog binding.
+- Patches use `SPTushonka.Reflection.Patching.ModulePatch`.
+- IL2CPP fields exposed as properties are read directly (`MedsInHandsOperation._controller`, `MovementContext._player`).
+- The shared/native Reset hook is omitted; Remove cleanup hooks the generated `RemoveWithDelay` state machine instead.
 
-## v1.2.0 release note
-
-v1.2.0 promotes the tested adaptive timing/animation, per-medicine controls, medicine classification fixes, ContinuousHealing/HealingAutoCancel compatibility, F12 cleanup, and DLL-only runtime packaging into the stable main release. The catalog builder is null-safe for custom medicine templates with missing `Prefab` or `UsePrefab` resource keys.
+See [TESTING.md](TESTING.md) and [SOURCE-VERIFICATION.md](SOURCE-VERIFICATION.md) before considering it a tested release. MIT licensed; see [LICENSE](LICENSE).
