@@ -10,7 +10,7 @@ namespace QuickMeds.Patches
     internal class PhysicalConditionPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod() =>
-            AccessTools.DeclaredMethod(
+            AccessTools.Method(
                 typeof(MovementContext),
                 nameof(MovementContext.SetPhysicalCondition));
 
