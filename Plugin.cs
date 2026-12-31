@@ -9,7 +9,7 @@ using QuickMeds.Patches;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace QuickMeds
 {
