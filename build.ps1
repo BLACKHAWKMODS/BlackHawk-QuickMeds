@@ -70,6 +70,9 @@ $info = @(
 )
 $info | Set-Content -Path (Join-Path $dist 'BUILD-INFO.txt') -Encoding UTF8
 
+# Windows PowerShell 5.1 does not always load the base compression assembly
+# automatically when only the FileSystem assembly is requested.
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::Open($zip,[System.IO.Compression.ZipArchiveMode]::Create)
 try {
